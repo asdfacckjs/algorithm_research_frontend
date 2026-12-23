@@ -10,10 +10,11 @@
 | 方法 ID | `group_a073_maskmark` |
 | 本组仓库与提交分支 | [本组 Fork](https://github.com/asdfacckjs/algorithm_research_frontend) · [group_a073_submission](https://github.com/asdfacckjs/algorithm_research_frontend/tree/group_a073_submission) |
 
-MaskMark 面向真实和合成语音，通过修改幅度谱嵌入水印，目标是在尽量保留听感的同时，让检测器在压缩、噪声或变速后仍能识别指定密钥。**已在华为云 ModelArts 的 P100 上训练 70,000 步。课程演示使用第 20,000 步模型，支持本机 CPU 推理。**
+MaskMark 面向真实和合成语音，通过修改幅度谱嵌入水印，目标是在尽量保留听感的同时，让检测器在压缩、噪声或变速后仍能识别指定密钥。**已在华为云 ModelArts 的 P100 上训练 70,000 步，并在云端 CPU 实例部署和验证了第 20,000 步模型。验收复测可直接在本机 CPU 上运行。**
 
 ### 快速入口
 
+- [华为云部署与实测记录](docs/华为云运行说明.md) · [云端返回结果](docs/results/modelarts_cpu.json)。临时实例已释放，没有常驻公网接口。
 - [下载推理权重（百度网盘）](https://pan.baidu.com/s/1XKk7IUWTu1DnzF3EGHjsag?pwd=gv6a)，提取码 `gv6a`。将 `maskmark_a073_step20k.pt` 放在仓库根目录的 `models/` 下。第 5 节列出安装和校验命令。
 - 不启动服务也可查看[原声](public/samples/group_a073_maskmark/input.wav)、[带印语音](public/samples/group_a073_maskmark/output.wav)、[分析图](public/samples/group_a073_maskmark/analysis.png)和[评测数据](docs/results/)。
 
@@ -22,7 +23,7 @@ MaskMark 面向真实和合成语音，通过修改幅度谱嵌入水印，目�
 3. 点“使用示例”，选 0 号密钥，点击“嵌入水印”。先把结果送去检测，再把同一条带印语音送去变换。实验模式下可选 MP3 压缩（96 kb/s），也可点“随机变换”，在结果上继续追加。页面列出实际变换顺序。
 4. 点击“送去检测”，使用加印时的密钥和阈值 0.73。对照实验可换成原始语音，按同一条件和密钥检测。刷新页面会清空当前会话。结束后在终端按 Ctrl+C 停止服务。
 
-分步演示使用[本机启动器](scripts/launch_maskmark.py)。[HTML 页面](public/samples/group_a073_maskmark/studio/)的加印与检测调用课程平台的 `/process`，两次均传 `attack_type=none`，避免再次变换。音频变换使用 [POST /studio/transform](scripts/studio_transforms.py)，三项处理都需要本机服务。
+分步演示使用[本机启动器](scripts/launch_maskmark.py)。[HTML 页面](public/samples/group_a073_maskmark/studio/)的加印与检测调用课程平台的 `/process`，两次均传 `attack_type=none`，避免再次变换。音频变换使用 [POST /studio/transform](scripts/studio_transforms.py)，三项处理共用同一个推理服务。
 
 - **实验模式**沿用本组评测参数，可在前一步输出上逐次追加变换，调用 `MaskMarkInference.attack`。18 项条件含 1 项无变换对照、8 种训练内变换和 9 种训练外变换。训练内变换在实验模式下使用评测参数，例如噪声信噪比固定为 10 dB。MP3 和 Ogg Vorbis 均由 FFmpeg 以 96 kb/s 为目标码率编解码，需要命令行可用的 FFmpeg 和对应编码器。无变换对照原样保留输入文件。
   - 加印后可直接点“随机变换”，也可在实验模式的下拉框中选择“随机变换”。每次从 17 种实际变换中等概率抽取并施加一种，各次独立，允许重复。
@@ -44,12 +45,12 @@ MaskMark 面向真实和合成语音，通过修改幅度谱嵌入水印，目�
 
 | 功能 | 完成状态 | 实现位置与验证方式 |
 | --- | --- | --- |
-| 48 kHz 频谱处理、六层 Conformer 嵌入器、七层卷积检测器、64 个固定密钥 | 已完成本地验证 | [模型](algorithms/group_a073_maskmark/maskmark/model.py) · [本地冒烟测试](algorithms/group_a073_maskmark/scripts/smoke_test.py) |
+| 48 kHz 频谱处理、六层 Conformer 嵌入器、七层卷积检测器、64 个固定密钥 | 本机与云端均已验证 | [模型](algorithms/group_a073_maskmark/maskmark/model.py) · [本地冒烟测试](algorithms/group_a073_maskmark/scripts/smoke_test.py) |
 | 八种可微变换、AutoClip、混合精度和断点续训 | 正式训练用损失加权，频谱损失系数由 0.01 升至 0.035。未按论文动态平衡 100∶1 的梯度范数 | [训练入口](algorithms/group_a073_maskmark/scripts/train.py) · [后端测试](algorithms/group_a073_maskmark/tests/) |
-| 水印嵌入、检测、可视化、同步 HTTP 服务 | 已完成本地验证 | [FastAPI 服务](algorithms/group_a073_maskmark/server/app.py) · [样例目录](public/samples/group_a073_maskmark/) |
+| 水印嵌入、检测、可视化、同步 HTTP 服务 | 本机与云端均已验证 | [FastAPI 服务](algorithms/group_a073_maskmark/server/app.py) · [样例目录](public/samples/group_a073_maskmark/) |
 | 平台表单、样例、文件上传和结果解析 | 已完成本地契约测试 | [方法配置](public/methods/group_a073_maskmark.json) · [模拟 HTTP 测试](tests/group_a073_maskmark.test.js) |
 | 华为云 P100 正式训练与真实、合成语音评测 | 已完成 | 70,000 步训练，两组各 18 项评测。演示选用第 20,000 步权重 |
-| 推理接口 | 本机已验证，未提供常驻公网地址 | [启动脚本](algorithms/group_a073_maskmark/scripts/run_server_ecs.sh) |
+| 推理接口 | ModelArts CPU 实例与本机均通过 HTTP 验证 | [启动脚本](scripts/launch_maskmark.py) · [验证脚本](scripts/verify_maskmark.py) |
 
 ## 4. 输入、输出与参数
 
@@ -140,6 +141,8 @@ curl.exe -f -F 'audio=@public/samples/group_a073_maskmark/input.wav' -F 'method_
 
 ## 8. 验证与已知限制
 
+- 2026 年 12 月 23 日在华为云 ModelArts（北京四，2 vCPU、8 GiB）实测。使用 0 号密钥和 0.73 阈值，原声最高匹配 295 位，带印版、MP3 压缩后、继续高通后均匹配 512 位，与本机结果一致。另检查了 18 项变换的 WAV 返回格式，批量检出率见第 7 节。
+
 在仓库根目录，使用上文定义的 PowerShell 变量 `$python`。若用其他解释器，请相应替换。最后一项需要第 5 节的服务在线且 FFmpeg 可用。
 
 ```powershell
@@ -155,7 +158,7 @@ Pop-Location
 - 已通过 15 项前端测试、4 项分步变换接口测试、62 项算法与后端测试，Vite 构建通过。课程样例可在 CPU 上完成加印、检测、下载及无印对照。
 - 公开模型内的 64 组比特供课程实验使用。检测结果表示与选定水印匹配，无法凭它认定说话人身份或断言音频一定由 AI 生成。长语音取多窗口最高分，误报风险可能随窗口数增大。
 - 噪声与混响采用模拟信号，未覆盖原论文全部变换、神经重建和主观听测。请勿把本组指标直接当作论文原始结果。
-- 服务仅在本机进程运行时可用，串行推理，建议使用短语音。取消前端等待后服务端可能继续计算。当前接口允许跨域，未配置鉴权，请勿直接对公网开放。
+- 服务仅在启动器进程运行时可用，采用串行推理，建议使用短语音。取消前端等待后服务端可能继续计算。当前接口允许跨域，未配置鉴权，请勿直接对公网开放。
 
 ## 9. 附加文档
 
